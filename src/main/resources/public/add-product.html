@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Product - Textile Management System</title>
+    <title>Add Product - Textile Manager</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,49 +11,74 @@
         <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <span class="brand-icon">TX</span>
-                <span class="brand-name">Textile Manager</span>
+                <div>
+                    <div class="brand-name">Textile Manager</div>
+                    <div class="brand-sub">Inventory Suite</div>
+                </div>
             </div>
             <nav class="nav">
-                <a href="/index.html" class="nav-link">Dashboard</a>
-                <a href="/products.html" class="nav-link">Products</a>
-                <a href="/add-product.html" class="nav-link active">Add Product</a>
+                <div class="nav-section">MAIN</div>
+                <a href="/index.html" class="nav-link"><span class="nav-icon">&#9634;</span>Dashboard</a>
+                <a href="/products.html" class="nav-link"><span class="nav-icon">&#9776;</span>Products</a>
+                <a href="/add-product.html" class="nav-link active"><span class="nav-icon">+</span>Add Product</a>
+                <div class="nav-section">TOOLS</div>
+                <a href="/api/products/export" class="nav-link"><span class="nav-icon">&#8681;</span>Export CSV</a>
             </nav>
+            <div class="sidebar-footer">Hibernate &middot; HQL &middot; MySQL</div>
         </aside>
 
         <main class="main">
             <div class="topbar">
                 <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
-                <h1>Add New Product</h1>
+                <div>
+                    <h1>Add New Product</h1>
+                    <p class="subtitle">Create a product record in MySQL via Hibernate</p>
+                </div>
             </div>
 
             <div id="notifications" class="notifications"></div>
 
-            <section class="panel form-panel">
-                <form id="addForm" class="form">
-                    <label>Product Name
-                        <input type="text" id="name" name="name" required maxlength="100" placeholder="e.g. Silk Saree">
-                    </label>
-                    <label>Category
-                        <input type="text" id="category" name="category" required maxlength="80" placeholder="e.g. Silk Saree">
-                    </label>
-                    <label>Price
-                        <input type="number" id="price" name="price" required min="0" step="0.01" placeholder="0.00">
-                    </label>
-                    <label>Quantity
-                        <input type="number" id="quantity" name="quantity" required min="0" step="1" placeholder="0">
-                    </label>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Add Product</button>
-                        <button type="reset" class="btn btn-secondary">Reset</button>
+            <div class="grid-2">
+                <section class="panel form-panel">
+                    <form id="addForm" class="form">
+                        <label>Product Name
+                            <input type="text" id="name" name="name" required maxlength="100" placeholder="e.g. Premium Silk Saree">
+                        </label>
+                        <label>Category
+                            <input type="text" id="category" name="category" required maxlength="80" list="categoryOptions" placeholder="e.g. Silk Saree">
+                        </label>
+                        <label>Price
+                            <input type="number" id="price" name="price" required min="0" step="0.01" placeholder="0.00">
+                        </label>
+                        <label>Quantity
+                            <input type="number" id="quantity" name="quantity" required min="0" step="1" placeholder="0">
+                        </label>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Save Product</button>
+                            <button type="reset" class="btn btn-secondary">Reset</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="panel">
+                    <h2>Live Preview</h2>
+                    <div class="preview">
+                        <div class="preview-name" id="previewName">Product name</div>
+                        <div class="preview-cat" id="previewCategory">Category</div>
+                        <div class="preview-metrics">
+                            <div><span>Price</span><strong id="previewPrice">0.00</strong></div>
+                            <div><span>Quantity</span><strong id="previewQuantity">0</strong></div>
+                            <div><span>Stock Value</span><strong id="previewValue">0.00</strong></div>
+                        </div>
+                        <div class="preview-status" id="previewStatus">Out of stock</div>
                     </div>
-                </form>
-            </section>
+                </section>
+            </div>
         </main>
     </div>
+    <datalist id="categoryOptions"></datalist>
 
     <script src="/script.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", initAddProductPage);
-    </script>
+    <script>document.addEventListener("DOMContentLoaded", initAddProductPage);</script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Textile Management System</title>
+    <title>Dashboard - Textile Manager</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,51 +11,86 @@
         <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <span class="brand-icon">TX</span>
-                <span class="brand-name">Textile Manager</span>
+                <div>
+                    <div class="brand-name">Textile Manager</div>
+                    <div class="brand-sub">Inventory Suite</div>
+                </div>
             </div>
             <nav class="nav">
-                <a href="/index.html" class="nav-link active">Dashboard</a>
-                <a href="/products.html" class="nav-link">Products</a>
-                <a href="/add-product.html" class="nav-link">Add Product</a>
+                <div class="nav-section">MAIN</div>
+                <a href="/index.html" class="nav-link active"><span class="nav-icon">&#9634;</span>Dashboard</a>
+                <a href="/products.html" class="nav-link"><span class="nav-icon">&#9776;</span>Products</a>
+                <a href="/add-product.html" class="nav-link"><span class="nav-icon">+</span>Add Product</a>
+                <div class="nav-section">TOOLS</div>
+                <a href="/api/products/export" class="nav-link"><span class="nav-icon">&#8681;</span>Export CSV</a>
             </nav>
+            <div class="sidebar-footer">Hibernate &middot; HQL &middot; MySQL</div>
         </aside>
 
         <main class="main">
             <div class="topbar">
                 <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
-                <h1>Dashboard</h1>
+                <div>
+                    <h1>Dashboard</h1>
+                    <p class="subtitle">Real-time overview of your textile inventory</p>
+                </div>
+                <a href="/add-product.html" class="btn btn-primary">+ Add Product</a>
             </div>
 
             <div id="notifications" class="notifications"></div>
 
             <div class="cards">
-                <div class="card">
-                    <div class="card-label">Total Products</div>
+                <div class="card card-primary">
+                    <div class="card-top"><span class="card-label">Total Products</span><span class="card-badge">SKUs</span></div>
                     <div class="card-value" id="totalProducts">0</div>
+                    <div class="card-foot">Active product records</div>
                 </div>
-                <div class="card">
-                    <div class="card-label">Total Stock Quantity</div>
+                <div class="card card-success">
+                    <div class="card-top"><span class="card-label">Total Stock</span><span class="card-badge">UNITS</span></div>
                     <div class="card-value" id="totalStock">0</div>
+                    <div class="card-foot">Units in inventory</div>
                 </div>
-                <div class="card">
-                    <div class="card-label">Categories</div>
-                    <div class="card-value" id="totalCategories">0</div>
+                <div class="card card-info">
+                    <div class="card-top"><span class="card-label">Inventory Value</span><span class="card-badge">TOTAL</span></div>
+                    <div class="card-value" id="totalValue">0</div>
+                    <div class="card-foot">Sum of price &times; quantity</div>
+                </div>
+                <div class="card card-warning">
+                    <div class="card-top"><span class="card-label">Low Stock Alerts</span><span class="card-badge">&#9888;</span></div>
+                    <div class="card-value" id="lowStockCount">0</div>
+                    <div class="card-foot">At or below 10 units</div>
                 </div>
             </div>
 
+            <div class="grid-2">
+                <section class="panel">
+                    <div class="panel-header">
+                        <h2>Category Overview</h2>
+                        <span class="muted" id="categoryCount">0 categories</span>
+                    </div>
+                    <div id="categoryChart" class="chart"></div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header">
+                        <h2>Low Stock Alerts</h2>
+                        <a href="/products.html" class="link">View all</a>
+                    </div>
+                    <div id="lowStockList" class="alert-list"></div>
+                </section>
+            </div>
+
             <section class="panel">
-                <h2>Category Overview</h2>
+                <div class="panel-header">
+                    <h2>Category Breakdown</h2>
+                </div>
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr>
-                                <th>Category</th>
-                                <th>Products</th>
-                                <th>Stock Quantity</th>
-                            </tr>
+                            <tr><th>Category</th><th>Products</th><th>Stock</th><th>Value</th></tr>
                         </thead>
                         <tbody id="categoryBody">
-                            <tr><td colspan="3" class="empty">Loading...</td></tr>
+                            <tr><td colspan="4" class="empty">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -69,16 +104,10 @@
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Name</th>
-                                <th>Category</th>
-                                <th>Price</th>
-                                <th>Quantity</th>
-                            </tr>
+                            <tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Quantity</th><th>Status</th></tr>
                         </thead>
                         <tbody id="recentBody">
-                            <tr><td colspan="5" class="empty">Loading...</td></tr>
+                            <tr><td colspan="6" class="empty">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -87,8 +116,6 @@
     </div>
 
     <script src="/script.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", loadDashboard);
-    </script>
+    <script>document.addEventListener("DOMContentLoaded", loadDashboard);</script>
 </body>
 </html>

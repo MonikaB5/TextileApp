@@ -1,6 +1,8 @@
 package textile.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -9,10 +11,12 @@ import textile.entity.Product;
 
 public class ProductService {
 
+    public static final int LOW_STOCK_THRESHOLD = 10;
+
     private final ProductDAO dao = new ProductDAO();
 
-    public List<Product> getAll() {
-        return dao.getAll();
+    public List<Product> getAll(String sort) {
+        return dao.search(null, null, null, null, sort);
     }
 
     public Product getById(int id) {
@@ -26,25 +30,55 @@ public class ProductService {
         return product;
     }
 
+    public List<Product> search(String name, String category, Double minPrice, Double maxPrice, String sort) {
+        if (minPrice != null && minPrice < 0) {
+            throw new IllegalArgumentException("Minimum price must be >= 0");
+        }
+        if (maxPrice != null && maxPrice < 0) {
+            throw new IllegalArgumentException("Maximum price must be >= 0");
+        }
+        if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+            throw new IllegalArgumentException("Minimum price cannot exceed maximum price");
+        }
+        return dao.search(name, category, minPrice, maxPrice, sort);
+    }
+
     public List<Product> searchByName(String name) {
-        if (name == null || name.trim().isEmpty()) {
+        if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name is required");
         }
-        return dao.searchByName(name.trim());
+        return dao.searchByName(name);
     }
 
     public List<Product> filterByCategory(String category) {
-        if (category == null || category.trim().isEmpty()) {
+        if (category == null || category.isBlank()) {
             throw new IllegalArgumentException("Category is required");
         }
-        return dao.filterByCategory(category.trim());
+        return dao.filterByCategory(category);
     }
 
-    public List<Product> findByMaxPrice(double maxPrice) {
-        if (maxPrice < 0) {
-            throw new IllegalArgumentException("Price must be >= 0");
+    public List<Product> findByPriceRange(Double minPrice, Double maxPrice) {
+        if (minPrice == null && maxPrice == null) {
+            throw new IllegalArgumentException("Provide min or max price");
         }
-        return dao.findByMaxPrice(maxPrice);
+        if (minPrice != null && minPrice < 0) {
+            throw new IllegalArgumentException("Minimum price must be >= 0");
+        }
+        if (maxPrice != null && maxPrice < 0) {
+            throw new IllegalArgumentException("Maximum price must be >= 0");
+        }
+        if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+            throw new IllegalArgumentException("Minimum price cannot exceed maximum price");
+        }
+        return dao.search(null, null, minPrice, maxPrice, "price_asc");
+    }
+
+    public List<Product> getLowStock() {
+        return dao.findLowStock(LOW_STOCK_THRESHOLD);
+    }
+
+    public List<String> getCategories() {
+        return dao.getDistinctCategories();
     }
 
     public Product create(Product product) {
@@ -62,30 +96,43 @@ public class ProductService {
         if (!ok) {
             throw new IllegalArgumentException("Product not found");
         }
-        return dao.getById(id);
+        return getById(id);
     }
 
     public void delete(int id) {
         if (id <= 0) {
             throw new IllegalArgumentException("Invalid product id");
         }
-        boolean ok = dao.delete(id);
-        if (!ok) {
+        if (!dao.delete(id)) {
             throw new IllegalArgumentException("Product not found");
         }
+    }
+
+    public int deleteMany(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("No product ids provided");
+        }
+        return dao.deleteByIds(ids);
     }
 
     public Map<String, Object> getStats() {
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalProducts", dao.countProducts());
         stats.put("totalStock", dao.totalStock());
-        stats.put("categoryOverview", dao.getCategoryOverview().stream().map(row -> {
-            Map<String, Object> m = new HashMap<>();
-            m.put("category", row[0]);
-            m.put("count", row[1]);
-            m.put("stock", row[2]);
-            return m;
-        }).toList());
+        stats.put("totalInventoryValue", dao.totalInventoryValue());
+        stats.put("lowStockThreshold", LOW_STOCK_THRESHOLD);
+        stats.put("lowStockCount", dao.findLowStock(LOW_STOCK_THRESHOLD).size());
+
+        List<Map<String, Object>> categories = new ArrayList<>();
+        for (Object[] row : dao.getCategoryOverview()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("category", row[0]);
+            item.put("count", row[1]);
+            item.put("stock", row[2]);
+            item.put("value", row[3]);
+            categories.add(item);
+        }
+        stats.put("categoryOverview", categories);
         return stats;
     }
 
@@ -96,8 +143,14 @@ public class ProductService {
         if (product.getName() == null || product.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("Product name is required");
         }
+        if (product.getName().trim().length() > 100) {
+            throw new IllegalArgumentException("Product name cannot exceed 100 characters");
+        }
         if (product.getCategory() == null || product.getCategory().trim().isEmpty()) {
             throw new IllegalArgumentException("Category is required");
+        }
+        if (product.getCategory().trim().length() > 80) {
+            throw new IllegalArgumentException("Category cannot exceed 80 characters");
         }
         if (product.getPrice() < 0) {
             throw new IllegalArgumentException("Price must be >= 0");

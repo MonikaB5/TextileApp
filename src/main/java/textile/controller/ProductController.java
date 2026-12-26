@@ -1,5 +1,7 @@
 package textile.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import io.javalin.Javalin;
@@ -12,13 +14,17 @@ public class ProductController {
     private final ProductService service = new ProductService();
 
     public void registerRoutes(Javalin app) {
-        app.get("/api/health", ctx -> ctx.json(Map.of("status", "ok")));
+        app.get("/api/health", ctx -> ctx.json(Map.of("status", "ok", "service", "textile-management")));
 
         app.get("/api/products", this::getProducts);
         app.get("/api/products/stats", this::getStats);
+        app.get("/api/products/categories", this::getCategories);
+        app.get("/api/products/low-stock", this::getLowStock);
         app.get("/api/products/search", this::searchByName);
         app.get("/api/products/filter", this::filterByCategory);
         app.get("/api/products/price", this::findByPrice);
+        app.get("/api/products/export", this::exportCsv);
+        app.delete("/api/products/bulk", this::deleteMany);
         app.get("/api/products/{id}", this::getById);
         app.post("/api/products", this::create);
         app.put("/api/products/{id}", this::update);
@@ -26,40 +32,58 @@ public class ProductController {
     }
 
     private void getProducts(Context ctx) {
-        ctx.json(service.getAll());
+        List<Product> list = service.search(
+                ctx.queryParam("name"),
+                ctx.queryParam("category"),
+                parseOptionalDouble(ctx.queryParam("minPrice"), "minPrice"),
+                parseOptionalDouble(ctx.queryParam("maxPrice"), "maxPrice"),
+                ctx.queryParam("sort"));
+        ctx.json(list);
     }
 
     private void getStats(Context ctx) {
         ctx.json(service.getStats());
     }
 
+    private void getCategories(Context ctx) {
+        ctx.json(service.getCategories());
+    }
+
+    private void getLowStock(Context ctx) {
+        ctx.json(service.getLowStock());
+    }
+
     private void getById(Context ctx) {
-        int id = parseId(ctx);
-        ctx.json(service.getById(id));
+        ctx.json(service.getById(parseId(ctx)));
     }
 
     private void searchByName(Context ctx) {
-        String name = ctx.queryParam("name");
-        ctx.json(service.searchByName(name));
+        ctx.json(service.searchByName(ctx.queryParam("name")));
     }
 
     private void filterByCategory(Context ctx) {
-        String category = ctx.queryParam("category");
-        ctx.json(service.filterByCategory(category));
+        ctx.json(service.filterByCategory(ctx.queryParam("category")));
     }
 
     private void findByPrice(Context ctx) {
-        String max = ctx.queryParam("max");
-        if (max == null || max.isBlank()) {
-            throw new IllegalArgumentException("max price is required");
+        Double min = parseOptionalDouble(ctx.queryParam("min"), "min");
+        Double max = parseOptionalDouble(ctx.queryParam("max"), "max");
+        ctx.json(service.findByPriceRange(min, max));
+    }
+
+    private void exportCsv(Context ctx) {
+        List<Product> list = service.getAll(ctx.queryParam("sort"));
+        StringBuilder csv = new StringBuilder("id,name,category,price,quantity\n");
+        for (Product p : list) {
+            csv.append(p.getId()).append(',')
+                    .append(escapeCsv(p.getName())).append(',')
+                    .append(escapeCsv(p.getCategory())).append(',')
+                    .append(p.getPrice()).append(',')
+                    .append(p.getQuantity()).append('\n');
         }
-        double maxPrice;
-        try {
-            maxPrice = Double.parseDouble(max.trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid max price");
-        }
-        ctx.json(service.findByMaxPrice(maxPrice));
+        ctx.header("Content-Disposition", "attachment; filename=\"products.csv\"")
+                .contentType("text/csv")
+                .result(csv.toString());
     }
 
     private void create(Context ctx) {
@@ -80,11 +104,49 @@ public class ProductController {
         ctx.json(Map.of("message", "Product deleted successfully"));
     }
 
+    private void deleteMany(Context ctx) {
+        Map<?, ?> body = ctx.bodyAsClass(Map.class);
+        Object raw = body.get("ids");
+        if (!(raw instanceof List<?> list)) {
+            throw new IllegalArgumentException("ids must be a list");
+        }
+        List<Integer> ids = new ArrayList<>();
+        for (Object o : list) {
+            if (!(o instanceof Number n)) {
+                throw new IllegalArgumentException("Invalid product id");
+            }
+            ids.add(n.intValue());
+        }
+        int deleted = service.deleteMany(ids);
+        ctx.json(Map.of("deleted", deleted));
+    }
+
     private int parseId(Context ctx) {
         try {
             return Integer.parseInt(ctx.pathParam("id"));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Invalid product id");
         }
+    }
+
+    private Double parseOptionalDouble(String value, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid " + field);
+        }
+    }
+
+    private String escapeCsv(String text) {
+        if (text == null) {
+            return "";
+        }
+        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
+            return "\"" + text.replace("\"", "\"\"") + "\"";
+        }
+        return text;
     }
 }

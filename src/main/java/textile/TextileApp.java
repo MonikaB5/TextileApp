@@ -2,38 +2,38 @@ package textile;
 
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
+import io.javalin.json.JavalinJackson;
 import textile.controller.ProductController;
 import textile.util.HibernateUtil;
 
 public class TextileApp {
 
     public static void main(String[] args) {
-        int port = 7070;
-        String portEnv = System.getenv("PORT");
-        if (portEnv != null && !portEnv.isBlank()) {
-            try {
-                port = Integer.parseInt(portEnv.trim());
-            } catch (NumberFormatException ignored) {
-                port = 7070;
-            }
-        }
+        int port = parsePort(System.getenv("PORT"));
 
         ProductController controller = new ProductController();
 
         Javalin app = Javalin.create(config -> {
+            config.jsonMapper(new JavalinJackson().updateMapper(mapper -> {
+                mapper.registerModule(new JavaTimeModule());
+                mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            }));
             config.http.defaultContentType = "application/json";
             config.staticFiles.add(staticFiles -> {
                 staticFiles.hostedPath = "/";
                 staticFiles.directory = "/public";
                 staticFiles.location = Location.CLASSPATH;
             });
+            config.bundledPlugins.enableCors(cors -> cors.addRule(rule -> rule.anyHost()));
         });
 
-        app.exception(IllegalArgumentException.class, (e, ctx) -> {
-            ctx.status(400).json(Map.of("error", e.getMessage()));
-        });
+        app.exception(IllegalArgumentException.class, (e, ctx) ->
+                ctx.status(400).json(Map.of("error", e.getMessage())));
 
         app.exception(Exception.class, (e, ctx) -> {
             e.printStackTrace();
@@ -44,14 +44,19 @@ public class TextileApp {
         controller.registerRoutes(app);
 
         app.events(event -> event.serverStopping(HibernateUtil::shutdown));
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            try {
-                HibernateUtil.shutdown();
-            } catch (Exception ignored) {
-            }
-        }));
+        Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));
 
         app.start(port);
-        System.out.println("Textile Management System running at http://localhost:" + port);
+        System.out.println("Textile Management System running on port " + port);
+    }
+
+    private static int parsePort(String value) {
+        if (value != null && !value.isBlank()) {
+            try {
+                return Integer.parseInt(value.trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return 7070;
     }
 }

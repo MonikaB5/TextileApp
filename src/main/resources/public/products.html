@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Products - Textile Management System</title>
+    <title>Products - Textile Manager</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,19 +11,29 @@
         <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <span class="brand-icon">TX</span>
-                <span class="brand-name">Textile Manager</span>
+                <div>
+                    <div class="brand-name">Textile Manager</div>
+                    <div class="brand-sub">Inventory Suite</div>
+                </div>
             </div>
             <nav class="nav">
-                <a href="/index.html" class="nav-link">Dashboard</a>
-                <a href="/products.html" class="nav-link active">Products</a>
-                <a href="/add-product.html" class="nav-link">Add Product</a>
+                <div class="nav-section">MAIN</div>
+                <a href="/index.html" class="nav-link"><span class="nav-icon">&#9634;</span>Dashboard</a>
+                <a href="/products.html" class="nav-link active"><span class="nav-icon">&#9776;</span>Products</a>
+                <a href="/add-product.html" class="nav-link"><span class="nav-icon">+</span>Add Product</a>
+                <div class="nav-section">TOOLS</div>
+                <a href="/api/products/export" class="nav-link"><span class="nav-icon">&#8681;</span>Export CSV</a>
             </nav>
+            <div class="sidebar-footer">Hibernate &middot; HQL &middot; MySQL</div>
         </aside>
 
         <main class="main">
             <div class="topbar">
                 <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
-                <h1>Products</h1>
+                <div>
+                    <h1>Products</h1>
+                    <p class="subtitle">Search, filter, edit and manage inventory</p>
+                </div>
                 <a href="/add-product.html" class="btn btn-primary">+ Add Product</a>
             </div>
 
@@ -31,27 +41,48 @@
 
             <section class="panel">
                 <div class="filters">
-                    <input type="text" id="searchName" placeholder="Search by name...">
-                    <input type="text" id="filterCategory" placeholder="Filter by category...">
-                    <input type="number" id="filterMaxPrice" placeholder="Max price..." min="0" step="0.01">
+                    <input type="search" id="searchName" placeholder="Search by name (HQL LIKE)...">
+                    <select id="filterCategory"><option value="">All categories</option></select>
+                    <input type="number" id="minPrice" placeholder="Min price" min="0" step="0.01">
+                    <input type="number" id="maxPrice" placeholder="Max price" min="0" step="0.01">
+                    <select id="sortBy">
+                        <option value="id_asc">ID (asc)</option>
+                        <option value="id_desc">ID (desc)</option>
+                        <option value="name_asc">Name (A-Z)</option>
+                        <option value="name_desc">Name (Z-A)</option>
+                        <option value="price_asc">Price (low-high)</option>
+                        <option value="price_desc">Price (high-low)</option>
+                        <option value="quantity_asc">Quantity (low-high)</option>
+                        <option value="quantity_desc">Quantity (high-low)</option>
+                    </select>
                     <button class="btn btn-primary" id="applyFilters">Apply</button>
                     <button class="btn btn-secondary" id="clearFilters">Clear</button>
+                </div>
+
+                <div class="table-toolbar">
+                    <span id="resultCount" class="muted">0 products</span>
+                    <div class="toolbar-actions">
+                        <button class="btn btn-danger" id="bulkDelete" disabled>Delete Selected</button>
+                        <a href="/api/products/export" class="btn btn-secondary">Export CSV</a>
+                    </div>
                 </div>
 
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr>
+                                <th><input type="checkbox" id="selectAll"></th>
                                 <th>ID</th>
                                 <th>Name</th>
                                 <th>Category</th>
                                 <th>Price</th>
                                 <th>Quantity</th>
+                                <th>Stock Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="productBody">
-                            <tr><td colspan="6" class="empty">Loading...</td></tr>
+                            <tr><td colspan="8" class="empty">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -62,10 +93,10 @@
     <div class="modal" id="editModal">
         <div class="modal-content">
             <h2>Edit Product</h2>
-            <form id="editForm">
+            <form id="editForm" class="form">
                 <input type="hidden" id="editId">
                 <label>Name <input type="text" id="editName" required maxlength="100"></label>
-                <label>Category <input type="text" id="editCategory" required maxlength="80"></label>
+                <label>Category <input type="text" id="editCategory" required maxlength="80" list="categoryOptions"></label>
                 <label>Price <input type="number" id="editPrice" required min="0" step="0.01"></label>
                 <label>Quantity <input type="number" id="editQuantity" required min="0" step="1"></label>
                 <div class="modal-actions">
@@ -75,10 +106,9 @@
             </form>
         </div>
     </div>
+    <datalist id="categoryOptions"></datalist>
 
     <script src="/script.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", initProductsPage);
-    </script>
+    <script>document.addEventListener("DOMContentLoaded", initProductsPage);</script>
 </body>
 </html>

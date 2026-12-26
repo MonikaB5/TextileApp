@@ -1,4 +1,3 @@
-
 package textile.util;
 
 import org.hibernate.SessionFactory;
@@ -8,69 +7,65 @@ import textile.entity.Product;
 
 public class HibernateUtil {
 
-    private static final SessionFactory sessionFactory =
-            buildSessionFactory();
+    private static final SessionFactory sessionFactory = buildSessionFactory();
 
     private static SessionFactory buildSessionFactory() {
-
         try {
             Configuration config = new Configuration();
 
-            String dbUrl = env("DB_URL",
-                    "jdbc:mysql://" + env("DB_HOST", "localhost") + ":" + env("DB_PORT", "3306")
-                            + "/" + env("DB_NAME", "textile_db")
-                            + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC");
+            String databaseUrl = env("DATABASE_URL");
+            boolean postgres = databaseUrl != null
+                    && (databaseUrl.startsWith("postgres:") || databaseUrl.startsWith("postgresql:"));
 
-            // MySQL Driver
-            config.setProperty(
-                "hibernate.connection.driver_class",
-                "com.mysql.cj.jdbc.Driver"
-            );
+            if (postgres) {
+                if (databaseUrl.startsWith("postgres:")) {
+                    databaseUrl = databaseUrl.replaceFirst("^postgres:", "jdbc:postgresql:");
+                } else if (databaseUrl.startsWith("postgresql:")) {
+                    databaseUrl = "jdbc:" + databaseUrl;
+                }
+                String user = env("DB_USER");
+                String password = env("DB_PASSWORD");
+                String rawUrl = databaseUrl.replaceFirst("^jdbc:", "");
+                java.net.URI uri = java.net.URI.create(rawUrl);
+                if (uri.getUserInfo() != null) {
+                    String[] parts = uri.getUserInfo().split(":", 2);
+                    if (user == null) {
+                        user = parts[0];
+                    }
+                    if (password == null && parts.length > 1) {
+                        password = parts[1];
+                    }
+                    String clean = rawUrl.replace(uri.getUserInfo() + "@", "");
+                    databaseUrl = "jdbc:" + clean;
+                }
+                config.setProperty("hibernate.connection.driver_class", "org.postgresql.Driver");
+                config.setProperty("hibernate.connection.url", databaseUrl);
+                config.setProperty("hibernate.connection.username", user == null ? "" : user);
+                config.setProperty("hibernate.connection.password", password == null ? "" : password);
+                config.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+            } else {
+                String dbUrl = env("DB_URL",
+                        "jdbc:mysql://" + env("DB_HOST", "localhost") + ":" + env("DB_PORT", "3306")
+                                + "/" + env("DB_NAME", "textile_db")
+                                + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC");
+                config.setProperty("hibernate.connection.driver_class", "com.mysql.cj.jdbc.Driver");
+                config.setProperty("hibernate.connection.url", dbUrl);
+                config.setProperty("hibernate.connection.username", env("DB_USER", "root"));
+                config.setProperty("hibernate.connection.password", env("DB_PASSWORD", "pass123"));
+                config.setProperty("hibernate.dialect", "org.hibernate.dialect.MySQLDialect");
+            }
 
-            // MySQL Database URL
-            config.setProperty("hibernate.connection.url", dbUrl);
+            config.setProperty("hibernate.hbm2ddl.auto", "update");
+            config.setProperty("hibernate.show_sql", env("SHOW_SQL", "false"));
+            config.setProperty("hibernate.format_sql", "true");
+            config.setProperty("hibernate.connection.provider_disables_autocommit", "false");
 
-            // MySQL Username
-            config.setProperty(
-                "hibernate.connection.username",
-                env("DB_USER", "root")
-            );
-
-            // MySQL Password
-            config.setProperty(
-                "hibernate.connection.password",
-                env("DB_PASSWORD", "pass123")
-            );
-
-            // Hibernate Dialect
-            config.setProperty(
-                "hibernate.dialect",
-                "org.hibernate.dialect.MySQLDialect"
-            );
-
-            // Automatically create/update tables
-            config.setProperty(
-                "hibernate.hbm2ddl.auto",
-                "update"
-            );
-
-            config.setProperty(
-                "hibernate.show_sql",
-                "true"
-            );
-
-            config.setProperty(
-                "hibernate.format_sql",
-                "true"
-            );
-
-            // Register Entity
             config.addAnnotatedClass(Product.class);
 
             return config.buildSessionFactory();
 
         } catch (Exception e) {
-            System.out.println("SessionFactory creation failed!");
+            System.err.println("SessionFactory creation failed!");
             e.printStackTrace();
             throw new ExceptionInInitializerError(e);
         }
@@ -86,8 +81,13 @@ public class HibernateUtil {
         }
     }
 
-    private static String env(String key, String defaultValue) {
+    private static String env(String key) {
         String value = System.getenv(key);
-        return (value == null || value.isBlank()) ? defaultValue : value.trim();
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
+    private static String env(String key, String defaultValue) {
+        String value = env(key);
+        return value == null ? defaultValue : value;
     }
 }
