@@ -16,6 +16,11 @@ public class HibernateUtil {
         try {
             Configuration config = new Configuration();
 
+            String dbUrl = env("DB_URL",
+                    "jdbc:mysql://" + env("DB_HOST", "localhost") + ":" + env("DB_PORT", "3306")
+                            + "/" + env("DB_NAME", "textile_db")
+                            + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC");
+
             // MySQL Driver
             config.setProperty(
                 "hibernate.connection.driver_class",
@@ -23,21 +28,18 @@ public class HibernateUtil {
             );
 
             // MySQL Database URL
-            config.setProperty(
-                "hibernate.connection.url",
-                "jdbc:mysql://localhost:3306/textile_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-            );
+            config.setProperty("hibernate.connection.url", dbUrl);
 
             // MySQL Username
             config.setProperty(
                 "hibernate.connection.username",
-                "root"
+                env("DB_USER", "root")
             );
 
-            // Change this to your MySQL password
+            // MySQL Password
             config.setProperty(
                 "hibernate.connection.password",
-                "pass123"
+                env("DB_PASSWORD", "pass123")
             );
 
             // Hibernate Dialect
@@ -82,5 +84,10 @@ public class HibernateUtil {
         if (sessionFactory != null && !sessionFactory.isClosed()) {
             sessionFactory.close();
         }
+    }
+
+    private static String env(String key, String defaultValue) {
+        String value = System.getenv(key);
+        return (value == null || value.isBlank()) ? defaultValue : value.trim();
     }
 }
